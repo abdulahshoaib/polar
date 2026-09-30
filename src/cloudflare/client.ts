@@ -1,6 +1,7 @@
 import type {
   CloudflareEnvelope,
   CloudflareMessage,
+  RawPagesDeployment,
   RawPagesProject,
 } from './types.ts';
 
@@ -75,5 +76,12 @@ export class CloudflareClient {
       if (page >= totalPages || body.result.length === 0) break;
     }
     return projects;
+  }
+
+  /** Deployments of one Pages project, newest first. */
+  async listPagesDeployments(project: string, perPage = 10): Promise<RawPagesDeployment[]> {
+    const path = this.accountPath(`/pages/projects/${encodeURIComponent(project)}/deployments`);
+    const body = await this.request<RawPagesDeployment[]>(path, { page: 1, per_page: perPage });
+    return body.result;
   }
 }
