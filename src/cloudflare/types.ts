@@ -53,3 +53,23 @@ export interface RawPagesDeployment {
     };
   };
 }
+
+export interface RawWorkerScript {
+  id: string;
+  created_on?: string;
+  modified_on?: string;
+}
+
+export interface RawWorkerDeployment {
+  id: string;
+  created_on: string;
+  source?: string;
+  strategy?: string;
+  author_email?: string;
+  annotations?: Record<string, string>;
+  versions: { version_id: string; percentage: number }[];
+}
+
+export interface RawWorkerDeploymentList {
+  deployments: RawWorkerDeployment[];
+}

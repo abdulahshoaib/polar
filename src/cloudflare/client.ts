@@ -3,6 +3,9 @@ import type {
   CloudflareMessage,
   RawPagesDeployment,
   RawPagesProject,
+  RawWorkerDeployment,
+  RawWorkerDeploymentList,
+  RawWorkerScript,
 } from './types.ts';
 
 const DEFAULT_BASE_URL = 'https://api.cloudflare.com/client/v4';
@@ -83,5 +86,18 @@ export class CloudflareClient {
     const path = this.accountPath(`/pages/projects/${encodeURIComponent(project)}/deployments`);
     const body = await this.request<RawPagesDeployment[]>(path, { page: 1, per_page: perPage });
     return body.result;
+  }
+
+  /** Worker scripts in the account. */
+  async listWorkerScripts(): Promise<RawWorkerScript[]> {
+    const body = await this.request<RawWorkerScript[]>(this.accountPath('/workers/scripts'));
+    return body.result;
+  }
+
+  /** Deployments of one Worker script; the API lists the active one first. */
+  async listWorkerDeployments(script: string): Promise<RawWorkerDeployment[]> {
+    const path = this.accountPath(`/workers/scripts/${encodeURIComponent(script)}/deployments`);
+    const body = await this.request<RawWorkerDeploymentList>(path);
+    return body.result.deployments ?? [];
   }
 }
