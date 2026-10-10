@@ -1,11 +1,24 @@
 import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import type { ChatInputCommandInteraction } from 'discord.js';
-import { loadDiscordConfig } from './config.ts';
+import { CloudflareClient } from './cloudflare/client.ts';
+import { loadConfig } from './config.ts';
 import { loadCommands } from './loader.ts';
 import { createLogger } from './logger.ts';
+import { Poller } from './poller.ts';
+import type { Notifier } from './poller.ts';
 import type { AppContext } from './types.ts';
 
 const log = createLogger('bot');
+
+function createNotifier(client: Client, channelId: string): Notifier {
+  return {
+    async send(embed) {
+      const channel = await client.channels.fetch(channelId);
+      if (!channel?.isSendable()) throw new Error(`channel ${channelId} is missing or the bot cannot send messages there`);
+      await channel.send({ embeds: [embed] });
+    },
+  };
+}
 
 async function replyWithError(interaction: ChatInputCommandInteraction): Promise<void> {
   const content = 'Something went wrong while running that command.';
@@ -15,12 +28,18 @@ async function replyWithError(interaction: ChatInputCommandInteraction): Promise
 }
 
 async function main(): Promise<void> {
-  const config = loadDiscordConfig();
+  const config = loadConfig();
   const commands = await loadCommands();
   log.info(`loaded ${commands.size} command(s)`);
 
-  const ctx: AppContext = { startedAt: new Date() };
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const cloudflare = new CloudflareClient({ apiToken: config.cloudflareToken, accountId: config.accountId });
+  const poller = new Poller({
+    cloudflare,
+    notifier: createNotifier(client, config.channelId),
+    intervalSeconds: config.pollIntervalSeconds,
+  });
+  const ctx: AppContext = { startedAt: new Date() };
 
   client.on(Events.InteractionCreate, async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
@@ -39,6 +58,7 @@ async function main(): Promise<void> {
 
   client.once(Events.ClientReady, (ready) => {
     log.info(`logged in as ${ready.user.tag}`);
+    poller.start();
   });
 
   await client.login(config.token);
