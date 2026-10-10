@@ -18,12 +18,13 @@ export interface Notifier {
 }
 
 export interface PollerState {
+  initializedAt: string;
   pages: Record<string, Record<string, string>>;
   workers: Record<string, string[]>;
 }
 
 function createEmptyState(): PollerState {
-  return { pages: {}, workers: {} };
+  return { initializedAt: new Date().toISOString(), pages: {}, workers: {} };
 }
 
 export interface PollSnapshot {
@@ -160,7 +161,7 @@ export class Poller {
 
     for (const d of [...deployments].reverse()) {
       const previous = known[d.id];
-      if (previous === d.status) {
+      if (previous === d.status || (previous === undefined && !this.isNew(d.createdOn))) {
         next[d.id] = d.status;
         continue;
       }
@@ -176,13 +177,21 @@ export class Poller {
     const next: string[] = [];
 
     for (const d of [...deployments].reverse()) {
-      if (known.has(d.id)) {
+      if (known.has(d.id) || !this.isNew(d.createdOn)) {
         next.push(d.id);
         continue;
       }
       if (await this.announce(workersEmbed(d, this.cloudflare.accountId))) next.push(d.id);
     }
     this.state.workers[script] = next.slice(-WINDOW);
+  }
+
+  /**
+   * The first poll would otherwise announce every historical deployment. Anything created
+   * before the poller was initialised is recorded silently instead.
+   */
+  private isNew(createdOn: Date): boolean {
+    return createdOn.getTime() > Date.parse(this.state.initializedAt);
   }
 
   private async announce(embed: EmbedBuilder): Promise<boolean> {
