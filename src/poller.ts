@@ -6,6 +6,8 @@ import { fetchWorkerDeployments } from './cloudflare/workers.ts';
 import type { WorkerDeploymentInfo } from './cloudflare/workers.ts';
 import { pagesEmbed, workersEmbed } from './embeds.ts';
 import { createLogger } from './logger.ts';
+import { createEmptyState } from './state.ts';
+import type { PollerState, StateStore } from './state.ts';
 import { errorMessage } from './util.ts';
 
 const log = createLogger('poller');
@@ -15,16 +17,6 @@ const WINDOW = 10;
 
 export interface Notifier {
   send(embed: EmbedBuilder): Promise<void>;
-}
-
-export interface PollerState {
-  initializedAt: string;
-  pages: Record<string, Record<string, string>>;
-  workers: Record<string, string[]>;
-}
-
-function createEmptyState(): PollerState {
-  return { initializedAt: new Date().toISOString(), pages: {}, workers: {} };
 }
 
 export interface PollSnapshot {
@@ -42,12 +34,14 @@ export interface PollerOptions {
   cloudflare: CloudflareClient;
   notifier: Notifier;
   intervalSeconds: number;
+  store?: StateStore;
 }
 
 export class Poller {
   private readonly cloudflare: CloudflareClient;
   private readonly notifier: Notifier;
   private readonly intervalMs: number;
+  private readonly store: StateStore | undefined;
   private readonly state: PollerState;
   private readonly stats: PollSnapshot;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -58,7 +52,8 @@ export class Poller {
     this.cloudflare = options.cloudflare;
     this.notifier = options.notifier;
     this.intervalMs = options.intervalSeconds * 1000;
-    this.state = createEmptyState();
+    this.store = options.store;
+    this.state = options.store?.load() ?? createEmptyState();
     this.stats = {
       intervalSeconds: options.intervalSeconds,
       polls: 0,
@@ -86,6 +81,7 @@ export class Poller {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
+    this.store?.save(this.state);
   }
 
   private schedule(delayMs: number): void {
@@ -121,6 +117,7 @@ export class Poller {
       errors.push(errorMessage(err));
     } finally {
       this.stats.polls += 1;
+      this.store?.save(this.state);
       this.stats.lastPollAt = new Date();
       if (errors.length === 0) this.stats.lastSuccessAt = this.stats.lastPollAt;
       const summary = errors.length > 0 ? errors.join(' | ') : null;

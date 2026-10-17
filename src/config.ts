@@ -13,10 +13,13 @@ export interface Config extends DiscordConfig {
   cloudflareToken: string;
   accountId: string;
   pollIntervalSeconds: number;
+  /** Where poller state is kept between restarts; undefined keeps it in memory only. */
+  stateFile?: string;
 }
 
 const DEFAULT_POLL_INTERVAL_SECONDS = 60;
 const MIN_POLL_INTERVAL_SECONDS = 10;
+const DEFAULT_STATE_FILE = '.polar-state.json';
 
 function read(name: string): string | undefined {
   const value = process.env[name]?.trim();
@@ -70,5 +73,6 @@ export function loadConfig(): Config {
     cloudflareToken,
     accountId,
     pollIntervalSeconds,
+    stateFile: process.env.STATE_FILE === undefined ? DEFAULT_STATE_FILE : read('STATE_FILE'),
   };
 }

@@ -6,6 +6,7 @@ import { loadCommands } from './loader.ts';
 import { createLogger } from './logger.ts';
 import { Poller } from './poller.ts';
 import type { Notifier } from './poller.ts';
+import { StateStore } from './state.ts';
 import type { AppContext } from './types.ts';
 
 const log = createLogger('bot');
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
     cloudflare,
     notifier: createNotifier(client, config.channelId),
     intervalSeconds: config.pollIntervalSeconds,
+    store: config.stateFile ? new StateStore(config.stateFile) : undefined,
   });
   const ctx: AppContext = { startedAt: new Date() };
 

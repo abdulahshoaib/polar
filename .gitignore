@@ -14,6 +14,10 @@ coverage
 logs
 *.log
 
+# poller state
+.polar-state.json
+.polar-state.json.tmp
+
 # dotenv environment variable files
 .env
 .env.development.local
