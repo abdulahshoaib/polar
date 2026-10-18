@@ -79,3 +79,16 @@ export function workersEmbed(d: WorkerDeploymentInfo, accountId: string): EmbedB
   );
   return embed;
 }
+
+export type DeploymentInfo = PagesDeploymentInfo | WorkerDeploymentInfo;
+
+/** One-line summary used by /deployments. */
+export function deploymentLine(d: DeploymentInfo): string {
+  if (d.kind === 'pages') {
+    const commit = d.commitMessage ? ` ${clip(firstLine(d.commitMessage), 60)}` : '';
+    const hash = d.commitHash ? code(d.commitHash.slice(0, 7)) : 'n/a';
+    return `${STATUS_EMOJI[d.status]} **${d.project}** · ${d.branch ?? 'n/a'} · ${hash}${commit} · ${discordTime(d.createdOn)}`;
+  }
+  const version = code((d.versions[0]?.versionId ?? d.id).slice(0, 8));
+  return `🚀 **${d.script}** · ${version} · ${d.author ?? d.source} · ${discordTime(d.createdOn)}`;
+}
