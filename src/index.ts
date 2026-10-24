@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     intervalSeconds: config.pollIntervalSeconds,
     store: config.stateFile ? new StateStore(config.stateFile) : undefined,
   });
-  const ctx: AppContext = { startedAt: new Date(), cloudflare };
+  const ctx: AppContext = { startedAt: new Date(), cloudflare, poller };
 
   client.on(Events.InteractionCreate, async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
