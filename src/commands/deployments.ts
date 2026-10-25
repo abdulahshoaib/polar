@@ -5,16 +5,18 @@ import { fetchWorkerDeployments } from '../cloudflare/workers.ts';
 import { BRAND_COLOR, deploymentLine } from '../embeds.ts';
 import type { DeploymentInfo } from '../embeds.ts';
 import type { Command } from '../types.ts';
-import { errorMessage } from '../util.ts';
+import { errorMessage, mapLimit } from '../util.ts';
 
 const MAX_LINES = 10;
 const PER_PROJECT = 5;
+const CONCURRENCY = 4;
 
 async function collect(cloudflare: CloudflareClient, pages: string[], scripts: string[], perTarget: number): Promise<DeploymentInfo[]> {
-  const found: DeploymentInfo[] = [];
-  for (const name of pages) found.push(...(await fetchPagesDeployments(cloudflare, name, perTarget)));
-  for (const name of scripts) found.push(...(await fetchWorkerDeployments(cloudflare, name, perTarget)));
-  return found;
+  const [pageResults, scriptResults] = await Promise.all([
+    mapLimit(pages, CONCURRENCY, (name) => fetchPagesDeployments(cloudflare, name, perTarget)),
+    mapLimit(scripts, CONCURRENCY, (name) => fetchWorkerDeployments(cloudflare, name, perTarget)),
+  ]);
+  return [...pageResults.flat(), ...scriptResults.flat()];
 }
 
 const command: Command = {

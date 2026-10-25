@@ -8,12 +8,15 @@ import { pagesEmbed, workersEmbed } from './embeds.ts';
 import { createLogger } from './logger.ts';
 import { createEmptyState } from './state.ts';
 import type { PollerState, StateStore } from './state.ts';
-import { errorMessage } from './util.ts';
+import { errorMessage, mapLimit } from './util.ts';
 
 const log = createLogger('poller');
 
 /** How many deployments per project or script we remember and compare against. */
 const WINDOW = 10;
+
+/** Parallel requests per poll; keeps us well inside the Cloudflare API rate limit. */
+const CONCURRENCY = 4;
 
 export interface Notifier {
   send(embed: EmbedBuilder): Promise<void>;
@@ -129,25 +132,25 @@ export class Poller {
 
   private async pollPages(projects: string[]): Promise<string[]> {
     const errors: string[] = [];
-    for (const project of projects) {
+    await mapLimit(projects, CONCURRENCY, async (project) => {
       try {
         await this.handlePages(project, await fetchPagesDeployments(this.cloudflare, project, WINDOW));
       } catch (err) {
         errors.push(`pages/${project}: ${errorMessage(err)}`);
       }
-    }
+    });
     return errors;
   }
 
   private async pollWorkers(scripts: string[]): Promise<string[]> {
     const errors: string[] = [];
-    for (const script of scripts) {
+    await mapLimit(scripts, CONCURRENCY, async (script) => {
       try {
         await this.handleWorkers(script, await fetchWorkerDeployments(this.cloudflare, script, WINDOW));
       } catch (err) {
         errors.push(`workers/${script}: ${errorMessage(err)}`);
       }
-    }
+    });
     return errors;
   }
 
