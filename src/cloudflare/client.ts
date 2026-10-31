@@ -1,3 +1,5 @@
+import { createLogger } from '../logger.ts';
+import { errorMessage } from '../util.ts';
 import type {
   CloudflareEnvelope,
   CloudflareMessage,
@@ -8,9 +10,30 @@ import type {
   RawWorkerScript,
 } from './types.ts';
 
+const log = createLogger('cloudflare');
+
 const DEFAULT_BASE_URL = 'https://api.cloudflare.com/client/v4';
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_LIST_PAGES = 20;
+
+const MAX_RETRIES = 3;
+
+function isRetryable(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+function backoff(attempt: number): number {
+  return 500 * 2 ** attempt;
+}
+
+function retryDelay(res: Response, attempt: number): number {
+  const retryAfter = Number(res.headers.get('retry-after'));
+  return Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 30_000) : backoff(attempt);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export class CloudflareApiError extends Error {
   override name = 'CloudflareApiError';
@@ -52,11 +75,26 @@ export class CloudflareClient {
     const url = new URL(`${this.baseUrl}${path}`);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
 
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${this.apiToken}`, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
-    return this.parse<T>(res);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${this.apiToken}`, 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+        if (isRetryable(res.status) && attempt < MAX_RETRIES) {
+          const delay = retryDelay(res, attempt);
+          log.warn(`${path} returned ${res.status}, retrying in ${delay}ms`);
+          await sleep(delay);
+          continue;
+        }
+        return await this.parse<T>(res);
+      } catch (err) {
+        if (err instanceof CloudflareApiError || attempt >= MAX_RETRIES) throw err;
+        const delay = backoff(attempt);
+        log.warn(`request to ${path} failed (${errorMessage(err)}), retrying in ${delay}ms`);
+        await sleep(delay);
+      }
+    }
   }
 
   private async parse<T>(res: Response): Promise<CloudflareEnvelope<T>> {
