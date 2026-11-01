@@ -63,6 +63,22 @@ async function main(): Promise<void> {
     poller.start();
   });
 
+  client.on(Events.Error, (err) => log.error('discord client error', err));
+  client.on(Events.Warn, (message) => log.warn(message));
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    log.info(`received ${signal}, shutting down`);
+    poller.stop();
+    await client.destroy();
+    process.exit(0);
+  };
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('unhandledRejection', (reason) => log.error('unhandled promise rejection', reason));
+
   await client.login(config.token);
 }
 
