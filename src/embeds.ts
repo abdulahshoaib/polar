@@ -1,4 +1,4 @@
-import { EmbedBuilder } from 'discord.js';
+import { EmbedBuilder, escapeMarkdown } from 'discord.js';
 import type { PagesDeploymentInfo, PagesStatus } from './cloudflare/pages.ts';
 import type { WorkerDeploymentInfo } from './cloudflare/workers.ts';
 import { clip, code, discordTime, firstLine, formatDuration } from './util.ts';
@@ -48,7 +48,7 @@ export function pagesEmbed(d: PagesDeploymentInfo, accountId: string): EmbedBuil
     .setFooter({ text: `Cloudflare Pages · ${d.shortId}` })
     .setTimestamp(d.createdOn);
 
-  if (d.commitMessage) embed.setDescription(clip(firstLine(d.commitMessage), 200));
+  if (d.commitMessage) embed.setDescription(escapeMarkdown(clip(firstLine(d.commitMessage), 200)));
 
   embed.addFields(
     { name: 'Environment', value: d.environment, inline: true },
@@ -69,12 +69,12 @@ export function workersEmbed(d: WorkerDeploymentInfo, accountId: string): EmbedB
     .setFooter({ text: `Cloudflare Workers · ${d.id.slice(0, 8)}` })
     .setTimestamp(d.createdOn);
 
-  if (d.message) embed.setDescription(clip(firstLine(d.message), 200));
+  if (d.message) embed.setDescription(escapeMarkdown(clip(firstLine(d.message), 200)));
 
   embed.addFields(
     { name: 'Version', value: versions || 'n/a', inline: true },
-    { name: 'Source', value: d.source, inline: true },
-    { name: 'Author', value: d.author ?? 'n/a', inline: true },
+    { name: 'Source', value: escapeMarkdown(d.source), inline: true },
+    { name: 'Author', value: escapeMarkdown(d.author ?? 'n/a'), inline: true },
     { name: 'Deployed', value: discordTime(d.createdOn), inline: true },
   );
   return embed;
@@ -85,10 +85,10 @@ export type DeploymentInfo = PagesDeploymentInfo | WorkerDeploymentInfo;
 /** One-line summary used by /deployments. */
 export function deploymentLine(d: DeploymentInfo): string {
   if (d.kind === 'pages') {
-    const commit = d.commitMessage ? ` ${clip(firstLine(d.commitMessage), 60)}` : '';
+    const commit = d.commitMessage ? ` ${escapeMarkdown(clip(firstLine(d.commitMessage), 60))}` : '';
     const hash = d.commitHash ? code(d.commitHash.slice(0, 7)) : 'n/a';
-    return `${STATUS_EMOJI[d.status]} **${d.project}** · ${d.branch ?? 'n/a'} · ${hash}${commit} · ${discordTime(d.createdOn)}`;
+    return `${STATUS_EMOJI[d.status]} **${d.project}** · ${escapeMarkdown(d.branch ?? 'n/a')} · ${hash}${commit} · ${discordTime(d.createdOn)}`;
   }
   const version = code((d.versions[0]?.versionId ?? d.id).slice(0, 8));
-  return `🚀 **${d.script}** · ${version} · ${d.author ?? d.source} · ${discordTime(d.createdOn)}`;
+  return `🚀 **${d.script}** · ${version} · ${escapeMarkdown(d.author ?? d.source)} · ${discordTime(d.createdOn)}`;
 }
