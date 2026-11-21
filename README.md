@@ -41,6 +41,41 @@ bun run start
 
 Bun loads `.env` automatically. Set `DISCORD_GUILD_ID` to register the commands for one server instantly; leave it empty to register them globally (global commands can take a while to appear).
 
+### Docker
+
+```sh
+docker build -t polar .
+docker run -d --name polar --restart unless-stopped \
+  --env-file .env \
+  -v polar-data:/data \
+  polar
+```
+
+The image keeps its state in `/data/state.json`, so mount a volume there. Run `bun run register` once from your machine (or `docker run --rm --env-file .env polar bun run src/register.ts`) before the first start.
+
+### As a systemd service
+
+```ini
+# /etc/systemd/system/polar.service
+[Unit]
+Description=Polar Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/polar
+EnvironmentFile=/opt/polar/.env
+ExecStart=/usr/local/bin/bun run src/index.ts
+Restart=on-failure
+RestartSec=5
+User=polar
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then `systemctl enable --now polar`.
+
 ## Environment variables
 
 | Variable | Required | Description |
