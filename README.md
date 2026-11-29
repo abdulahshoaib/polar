@@ -104,6 +104,14 @@ New commands are modules in `src/commands` that default-export `{ data, execute 
 
 Every poll the bot lists your Pages projects and Worker scripts, fetches the latest deployments of each and compares them with what it has already announced. Deployments that existed before the bot first started are recorded silently, so only new activity is posted. Cloudflare has no push API for deployments, which is why Polar polls. Each poll makes one request per project or Worker (four at a time), so keep the interval reasonable on large accounts.
 
+## Troubleshooting
+
+- **Slash commands do not show up:** run `bun run register` again. Global commands can take up to an hour; set `DISCORD_GUILD_ID` for instant updates in one server.
+- **Nothing is posted:** check `/status` for the last error. The bot needs permission to view the channel, send messages and embed links, and the channel id must be correct.
+- **`Cloudflare API 403` in the log:** the token is missing a permission. It needs Pages:Read and Workers Scripts:Read for the right account.
+- **Old deployments were not announced:** this is intended. Only deployments created after the bot first started are posted; delete the state file to start fresh.
+- **Debugging:** set `LOG_LEVEL=debug` for more detail.
+
 ## Development
 
 ```sh
